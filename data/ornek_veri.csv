@@ -1,0 +1,6 @@
+profil_adi,marka_model,batarya_kimyasi,nominal_kapasite_kwh,wltp_menzil_km,emsal_piyasa_fiyati_tl,geotab_yillik_ac_kayip_yuzde,geotab_yillik_ort_kayip_yuzde,geotab_yillik_dc_kayip_yuzde,garanti_esigi_soh
+Togg T10X V2 Uzun Menzil,Togg T10X V2 Uzun Menzil,NMC (Nikel Manganez Kobalt),88.5,523,1650000,1.5,2.3,3.0,70.0
+Tesla Model Y RWD (Standart Menzil),Tesla Model Y RWD,LFP (Lityum Demir Fosfat),60.0,455,1850000,1.5,2.3,3.0,70.0
+BYD Atto 3 (Design),BYD Atto 3 Design,LFP (Lityum Demir Fosfat),60.5,420,1500000,1.5,2.3,3.0,70.0
+Renault Megane E-Tech EV60,Renault Megane E-Tech EV60,NMC (Nikel Manganez Kobalt),60.0,450,1450000,1.5,2.3,3.0,70.0
+MG4 Electric (Luxury),MG4 Electric Luxury,NMC (Nikel Manganez Kobalt),64.0,435,1250000,1.5,2.3,3.0,70.0
