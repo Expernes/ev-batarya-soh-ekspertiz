@@ -51,6 +51,65 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# ---------------------------------------------------------------------------
+# 1.5 HAZIR ARAÇ PROFİLLERİ (TÜRKİYE'DE EN YAYGIN 5 EV + MANUEL)
+# ---------------------------------------------------------------------------
+KIMYA_SECENEKLERI = [
+    "NMC (Nikel Manganez Kobalt)",
+    "LFP (Lityum Demir Fosfat)",
+    "NCA (Nikel Kobalt Alüminyum)",
+]
+
+HAZIR_ARACLAR = {
+    "Togg T10X V2 Uzun Menzil": {
+        "marka_model": "Togg T10X V2 Uzun Menzil",
+        "kimya": "NMC (Nikel Manganez Kobalt)",
+        "kapasite_kwh": 88.5,
+        "wltp": 523,
+        "baz_fiyat": 1650000,
+    },
+    "Tesla Model Y RWD (Standart Menzil)": {
+        "marka_model": "Tesla Model Y RWD",
+        "kimya": "LFP (Lityum Demir Fosfat)",
+        "kapasite_kwh": 60.0,
+        "wltp": 455,
+        "baz_fiyat": 1850000,
+    },
+    "BYD Atto 3 (Design)": {
+        "marka_model": "BYD Atto 3 Design",
+        "kimya": "LFP (Lityum Demir Fosfat)",
+        "kapasite_kwh": 60.5,
+        "wltp": 420,
+        "baz_fiyat": 1500000,
+    },
+    "Renault Megane E-Tech EV60": {
+        "marka_model": "Renault Megane E-Tech EV60",
+        "kimya": "NMC (Nikel Manganez Kobalt)",
+        "kapasite_kwh": 60.0,
+        "wltp": 450,
+        "baz_fiyat": 1450000,
+    },
+    "MG4 Electric (Luxury)": {
+        "marka_model": "MG4 Electric Luxury",
+        "kimya": "NMC (Nikel Manganez Kobalt)",
+        "kapasite_kwh": 64.0,
+        "wltp": 435,
+        "baz_fiyat": 1250000,
+    },
+    "Manuel / Diğer Araç": None,
+}
+
+
+def profil_degisti():
+    secim = st.session_state.secili_profil
+    veri = HAZIR_ARACLAR.get(secim)
+    if veri is not None:
+        st.session_state.inp_marka_model = veri["marka_model"]
+        st.session_state.inp_kimya = veri["kimya"]
+        st.session_state.inp_kapasite = float(veri["kapasite_kwh"])
+        st.session_state.inp_wltp = int(veri["wltp"])
+        st.session_state.inp_baz_fiyat = int(veri["baz_fiyat"])
+
 
 # ---------------------------------------------------------------------------
 # 2. HESAPLAMA MOTORU (PROJE 5.3 + GEOTAB + GBA)
@@ -76,12 +135,10 @@ def soh_ve_degerleme_hesapla(
       - Sıcak iklim (>25°C >%35 gün): +0.4% / yıl
       - Aşırı SoC'da (%0/%100) uzun süre bekleme (>%80 süre): +0.3% / yıl
     """
-    # 1. Temel Yaşlanma Bileşenleri (Proje Kılavuzu)
     takvimsel_kayip = yas * 1.2
     dongusel_kayip = (km / 20000.0) * 1.0
     baz_kayip = takvimsel_kayip + dongusel_kayip
 
-    # 2. DC Hızlı Şarj Çarpanı (Kılavuz 1.3x + Geotab %12 eşiği)
     if dc_orani < 12:
         dc_carpani = 1.00
         dc_sinifi = "Düşük DC Kullanımı (AC Ağırlıklı)"
@@ -95,7 +152,6 @@ def soh_ve_degerleme_hesapla(
     dc_ek_kayip = baz_kayip * (dc_carpani - 1.0)
     yuksek_guc_ek = (yas * 0.25) if (yuksek_guc_dc and dc_orani >= 40) else 0.0
 
-    # 3. Sıcaklık Geçmişi / İklim Etkisi (Geotab verisi)
     iklim_katsayilari = {
         "Ilıman İklim (Yılın <%35'i >25°C)": 0.0,
         "Soğuk / Karasal İklim (Sık <0°C)": 0.2,
@@ -103,11 +159,8 @@ def soh_ve_degerleme_hesapla(
         "Aşırı Sıcak İklim (Sürekli >35°C)": 0.6,
     }
     iklim_ek_kayip = yas * iklim_katsayilari[iklim]
-
-    # 4. Aşırı SoC (%0-%100) Park Etme Alışkanlığı
     soc_ek_kayip = (yas * 0.30) if asiri_soc_bekleme else 0.0
 
-    # Toplam Kapasite Kaybı ve SoH
     toplam_kayip = (
         takvimsel_kayip
         + dongusel_kayip
@@ -119,12 +172,10 @@ def soh_ve_degerleme_hesapla(
     soh = max(45.0, min(100.0, 100.0 - toplam_kayip))
     yillik_ort_kayip = (100.0 - soh) / yas if yas > 0 else 0.0
 
-    # Kalan Kapasite, Menzil ve Tahmini Çevrim (GBA Pasaportu)
     kalan_kapasite = kapasite_kwh * (soh / 100.0)
     tahmini_menzil = int(round(wltp_menzil_km * (soh / 100.0)))
     tahmini_cevrim = int(round(km / max(wltp_menzil_km * 0.85, 1)))
 
-    # 5. Renkli Ekspertiz Notu ve Durum
     if soh >= 92:
         not_harf, durum, renk_hex, renk_rgb = "A+", "Mükemmel Batarya Sağlığı", "#10b981", (16, 185, 129)
         ikinci_omur = "Birincil EV Kullanımına Tam Uygun"
@@ -141,7 +192,6 @@ def soh_ve_degerleme_hesapla(
         not_harf, durum, renk_hex, renk_rgb = "D", "Kritik / Garanti Eşiği Altı", "#ef4444", (239, 68, 68)
         ikinci_omur = "Modül Değişimi veya Sabit Depolama (BESS) Önerilir"
 
-    # 6. İkinci El Değer Kaybı Hesabı
     batarya_deger_payi = baz_fiyat_tl * 0.35
     kapasite_deger_kaybi = batarya_deger_payi * ((100.0 - soh) / 100.0)
 
@@ -157,7 +207,6 @@ def soh_ve_degerleme_hesapla(
     deger_kaybi_yuzde = (toplam_deger_kaybi_tl / baz_fiyat_tl * 100.0) if baz_fiyat_tl > 0 else 0.0
     onerilen_fiyat_tl = max(0.0, baz_fiyat_tl - toplam_deger_kaybi_tl)
 
-    # Emsal yaş ortalamasıyla (Geotab %2.3/yıl) kıyas
     geotab_beklenen_soh = max(50.0, 100.0 - (yas * 2.3))
     emsal_fark = soh - geotab_beklenen_soh
 
@@ -375,7 +424,7 @@ def html_rapor_olustur(arac: dict, sonuc: dict) -> str:
   <div class="header">
     <div>
       <h1>İKİNCİ EL EV BATARYA SAĞLIK (SoH) VE DEĞERLEME KARNESİ</h1>
-      <p>GAKMYO HEMTT | Geotab Batarya Yaşlanma Modeli &amp; GBA Batarya Pasaportu Uyumlu</p>
+      <p>GAKMYO HEMTT | Geotab Batarya Yaşlanma Modeli & GBA Batarya Pasaportu Uyumlu</p>
       <p>Rapor Tarihi: {tarih} | Pasaport UUID: {arac['uuid']}</p>
     </div>
     <div class="badge">
@@ -392,7 +441,7 @@ def html_rapor_olustur(arac: dict, sonuc: dict) -> str:
 
   <div class="grid">
     <div class="card">
-      <h3>Araç &amp; GBA Batarya Pasaportu Bilgileri</h3>
+      <h3>Araç & GBA Batarya Pasaportu Bilgileri</h3>
       <table>
         <tr><td>Marka / Model</td><td>{html.escape(arac['marka_model'])}</td></tr>
         <tr><td>Plaka / Şasi (VIN)</td><td>{html.escape(arac['plaka'])}</td></tr>
@@ -441,7 +490,7 @@ def html_rapor_olustur(arac: dict, sonuc: dict) -> str:
   </div>
 
   <div class="footer">
-    <span>Kaynak: Geotab EV Battery Degradation Study &amp; Global Battery Alliance (EU 2023/1542)</span>
+    <span>Kaynak: Geotab EV Battery Degradation Study & Global Battery Alliance (EU 2023/1542)</span>
     <span>Bu belge istatistiksel tahmin raporudur; kesin ölçüm için BMS/OBD-II testi önerilir.</span>
   </div>
 
@@ -687,20 +736,41 @@ st.caption(
 if "pasaport_uuid" not in st.session_state:
     st.session_state.pasaport_uuid = f"GBA-{str(uuid.uuid4())[:8].upper()}"
 
+# İlk açılışta varsayılan profil değerlerini yükle
+if "secili_profil" not in st.session_state:
+    ilk_profil = "Togg T10X V2 Uzun Menzil"
+    st.session_state.secili_profil = ilk_profil
+    st.session_state.inp_marka_model = HAZIR_ARACLAR[ilk_profil]["marka_model"]
+    st.session_state.inp_kimya = HAZIR_ARACLAR[ilk_profil]["kimya"]
+    st.session_state.inp_kapasite = float(HAZIR_ARACLAR[ilk_profil]["kapasite_kwh"])
+    st.session_state.inp_wltp = int(HAZIR_ARACLAR[ilk_profil]["wltp"])
+    st.session_state.inp_baz_fiyat = int(HAZIR_ARACLAR[ilk_profil]["baz_fiyat"])
+
 with st.sidebar:
     st.header("🚗 Araç ve Kullanım Verileri")
 
-    marka_model = st.text_input("Marka / Model", value="Togg T10X V2 Uzun Menzil")
+    st.selectbox(
+        "Hazır Araç Profili (Otomatik Doldur)",
+        options=list(HAZIR_ARACLAR.keys()),
+        key="secili_profil",
+        on_change=profil_degisti,
+    )
+    if st.session_state.secili_profil == "Manuel / Diğer Araç":
+        st.caption("✏️ Manuel mod: Aşağıdaki tüm teknik verileri elle girebilirsiniz.")
+    else:
+        st.caption("ℹ️ Fabrika verileri otomatik dolduruldu; isterseniz değerleri düzenleyebilirsiniz.")
+
+    marka_model = st.text_input("Marka / Model", key="inp_marka_model")
     plaka = st.text_input("Plaka veya Şasi No (VIN)", value="16 EV 2026")
-    kimya = st.selectbox("Batarya Kimyası (GBA)", ["NMC (Nikel Manganez Kobalt)", "LFP (Lityum Demir Fosfat)", "NCA (Nikel Kobalt Alüminyum)"])
+    kimya = st.selectbox("Batarya Kimyası (GBA)", KIMYA_SECENEKLERI, key="inp_kimya")
 
     col_s1, col_s2 = st.columns(2)
     with col_s1:
-        kapasite_kwh = st.number_input("Batarya (kWh)", min_value=20.0, max_value=150.0, value=88.5, step=0.5)
+        kapasite_kwh = st.number_input("Batarya (kWh)", min_value=20.0, max_value=150.0, step=0.5, key="inp_kapasite")
     with col_s2:
-        wltp = st.number_input("WLTP Menzil (km)", min_value=150, max_value=900, value=523, step=10)
+        wltp = st.number_input("WLTP Menzil (km)", min_value=150, max_value=900, step=10, key="inp_wltp")
 
-    baz_fiyat = st.number_input("Emsal 2. El Piyasa Fiyatı (TL)", min_value=300000, max_value=15000000, value=1650000, step=25000)
+    baz_fiyat = st.number_input("Emsal 2. El Piyasa Fiyatı (TL)", min_value=300000, max_value=15000000, step=25000, key="inp_baz_fiyat")
 
     st.divider()
     st.subheader("⚡ Yaşlanma ve Şarj Alışkanlıkları")
@@ -734,8 +804,8 @@ sonuc = soh_ve_degerleme_hesapla(
 )
 
 arac_bilgi = {
-    "marka_model": marka_model,
-    "plaka": plaka,
+    "marka_model": marka_model or "Belirtilmedi",
+    "plaka": plaka or "Belirtilmedi",
     "kimya": kimya,
     "kapasite_kwh": kapasite_kwh,
     "wltp": wltp,
@@ -794,7 +864,7 @@ with p_col:
         f"""
         <div class="pasaport-kutu">
             <strong>Pasaport UUID:</strong> {arac_bilgi['uuid']}<br>
-            <strong>Kimya &amp; Nominal Kapasite:</strong> {kimya} / {kapasite_kwh} kWh<br>
+            <strong>Kimya & Nominal Kapasite:</strong> {kimya} / {kapasite_kwh} kWh<br>
             <strong>Tahmini Tam Çevrim Sayısı:</strong> ~{sonuc['tahmini_cevrim']} çevrim<br>
             <strong>Yıllık Ortalama Degradasyon:</strong> %{sonuc['yillik_ort_kayip']} / yıl<br>
             <strong>İkinci Ömür (Second-Life) Uygunluğu:</strong> {sonuc['ikinci_omur']}
@@ -813,7 +883,7 @@ st.subheader("🖨️ Tek Sayfalık Yazdırılabilir Ekspertiz Raporu")
 
 html_icerik = html_rapor_olustur(arac_bilgi, sonuc)
 pdf_icerik = pdf_rapor_olustur(arac_bilgi, sonuc)
-dosya_adi = f"EV_Ekspertiz_{plaka.replace(' ', '_')}"
+dosya_adi = f"EV_Ekspertiz_{(plaka or 'Arac').replace(' ', '_')}"
 
 b1, b2 = st.columns(2)
 with b1:
